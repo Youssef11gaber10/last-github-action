@@ -1,0 +1,283 @@
+# Copy this file to `.github/workflows/09-final-assessment-cd.yml`
+# when you start EX-12.
+#
+# This starter is intentionally incomplete.
+# It is meant to guide your thinking, not to run successfully as-is.
+#
+# Assessment target for this workflow:
+# - run after trusted code reaches `main`
+# - build one exact release image
+# - push it to the registry
+# - deploy it to the remote Linux host over SSH
+# - validate what is running
+#
+# Keep the course story visible:
+# package -> deliver
+name: 09 Final Assessment CD
+
+# TODO:
+# Add the trigger block yourself.
+# This workflow should run only after trusted code reaches `main`.
+# Keep the trigger easy to explain to another student.
+on:
+  pull_request:
+    types:
+      - closed 
+    branches:
+      - main
+
+env:
+  IMAGE_NAME: tiny-health-app
+  APP_PORT: "8000"
+  REGISTRY_USERNAME: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  REGISTRY_PASSWORD: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+  DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+  DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+  # Keep one exact image name for the whole assessment.
+  # The tag will change per run, but the image name should stay stable.
+
+jobs:
+
+  build-and-push:
+    # if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event.pull_request.merged == true }}
+    name: Build and push release image
+    runs-on: ubuntu-latest
+    #
+    # Build order for this job:
+    # 1. confirm required secrets exist
+    # 2. check out the code
+    # 3. create one traceable image tag
+    # 4. create the full image reference
+    # 5. prepare Buildx
+    # 6. log in to the registry
+    # 7. show the image reference in logs
+    # 8. build and push the release image
+
+    # outputs:
+    #   image_tag: "${{ steps.image-tag.outputs.value }}"
+    #   image_ref: "${{ steps.image-ref.outputs.value }}"
+
+    #
+    # Why outputs exist here:
+    # - the deploy job must use the exact same image values created in this build job
+    # - `GITHUB_OUTPUT` writes step outputs
+    # - job outputs expose those values to the next job
+    # - `needs.build-and-push.outputs...` reads them in deploy
+    #
+    # Keep this pattern simple.
+    # Do not add extra output variables unless they directly help the story.
+
+    steps:
+      - name: Check required GitHub secrets
+        env: # you make env from your secrets
+          REGISTRY_USERNAME: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          REGISTRY_PASSWORD: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          for secret in \
+            REGISTRY_USERNAME \
+            REGISTRY_PASSWORD \
+            DEPLOY_HOST \
+            DEPLOY_USER \
+            DEPLOY_SSH_KEY
+          do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Missing required secret: $secret"
+              exit 1
+            fi
+          done
+
+          echo "All required secrets are present."
+
+          
+
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+
+      # - name: Create image tag
+      #   id: image-tag
+      #   run: |
+      #     # TODO:
+      #     # Step 3:
+      #     # create one traceable tag from UTC date and GITHUB_RUN_ID
+      #     # then write it to GITHUB_OUTPUT with the key `value`
+      #     # This keeps the later deploy job tied to one exact built image.
+      #     # exit 1
+
+      # - name: Create full image reference
+      #   id: image-ref
+      #   run: |
+      #     # TODO:
+      #     # Step 4:
+      #     # combine REGISTRY_HOST, IMAGE_NAME, and the image tag
+      #     # then write it to GITHUB_OUTPUT with the key `value`
+      #     # This gives deploy one exact image reference to pull.
+      #     exit 1
+
+      # - name: Set up Docker Buildx
+      #   uses: "REPLACE_WITH_SETUP_BUILDX_ACTION"
+      #   # TODO:
+      #   # Step 5:
+      #   # add the Buildx setup action used earlier in the course.
+
+
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: eu-north-1
+        
+ 
+      - name: Log in to registry
+        uses: aws-actions/amazon-ecr-login@v2
+
+
+        # TODO:
+        # Step 6:
+        # Add the login inputs so GitHub Actions can authenticate to the registry.
+        # Use the registry host, username, and password secrets already listed above.
+
+      # - name: Show image reference
+      #   run: |
+      #     # TODO:
+      #     # Step 7:
+      #     # print the exact image reference that will be pushed
+      #     exit 1
+
+      # - name: Build and push release image
+      #   uses: "REPLACE_WITH_BUILD_PUSH_ACTION"
+        # TODO:
+        # Step 8:
+        # Add the build inputs so this step:
+        # - builds from the repository
+        # - pushes to the registry
+        # - uses the exact image reference produced earlier
+
+      - name: build & push 
+        run : | 
+          docker build . -t ${{env.ECR_REGISTRY}}/${{env.IMAGE_NAME}}:latest
+          docker push ${{env.ECR_REGISTRY}}/${{env.IMAGE_NAME}}:latest
+    
+      # - name: Login to Amazon ECR itself 
+      #   id: login-ecr
+      #   uses: aws-actions/amazon-ecr-login@v2
+
+      # - name: retag the image tob be compatible with ecr
+      #   run: |
+      #     docker tag ${{ env.IMAGE_NAME }}:latest \
+      #     767196576807.dkr.ecr.eu-north-1.amazonaws.com/${{ env.IMAGE_NAME }}:latest
+
+      # - name: push to our repo on ecr 
+      #   run : docker push  767196576807.dkr.ecr.eu-north-1.amazonaws.com/${{ env.IMAGE_NAME }}:latest
+
+  deploy-to-host:
+    name: Deploy to remote host
+    needs:
+      - build-and-push
+    runs-on: ubuntu-latest
+    #
+    # Build order for this job:
+    # 1. connect to the remote host over SSH
+    # 2. confirm Docker is ready there
+    # 3. log in to the registry on the remote host
+    # 4. pull the exact image
+    # 5. replace the running container safely
+    # 6. wait for health locally on the host
+    # 7. check version and status on the host
+    # 8. validate the deployed app from the GitHub runner
+    #
+    # Keep this job straightforward.
+    # Do not add `always()` or extra cleanup logic unless your instructor asks for it.
+
+    steps:
+      # - name: Deploy image over SSH
+      #   uses: "REPLACE_WITH_SSH_ACTION"
+      #   env:
+      #     IMAGE_TAG: latest
+      #     APP_PORT: ${{ env.APP_PORT }}
+      #     IMAGE_NAME: ${{ env.IMAGE_NAME }}
+
+      #     REGISTRY_USERNAME: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      #     REGISTRY_PASSWORD: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      #     DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      #     DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      #     DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        # TODO:
+        # Steps 1 to 7:
+        # Add the SSH action inputs yourself.
+        # This step should:
+        # - connect with DEPLOY_HOST, DEPLOY_USER, and DEPLOY_SSH_KEY
+        # - pass the registry and image values into the remote shell
+        # - run a remote script that:
+        #   1. confirms Docker exists on the remote host
+        #   2. logs in to the registry on the remote host
+        #   3. pulls the exact image reference
+        #   4. removes the old container safely if it exists
+        #   5. runs the new container on port 8000
+        #   6. passes APP_ENV, APP_VERSION, COMMIT_SHA, DEPLOYED_AT, IMAGE_TAG, and DEPLOY_MODE
+        #   7. waits for /health on 127.0.0.1:${APP_PORT}
+        #   8. checks /version and /status on the remote host
+
+      - name: Configure SSH on runner machine 
+        run: |
+          mkdir -p ~/.ssh
+
+          echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/ec2-private-key
+
+          chmod 600 ~/.ssh/ec2-private-key
+
+          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+          
+
+      # - name: Deploy to EC2
+      #   env:
+      #     DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      #     DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      #   run: |
+      #     ssh $DEPLOY_USER@$DEPLOY_HOST << EOF
+
+      #     aws ecr get-login-password --region $AWS_REGION \
+      #     | docker login \
+      #         --username AWS \
+      #         --password-stdin $ECR_REGISTRY
+
+      #     docker pull $ECR_REGISTRY/$IMAGE_NAME:latest
+
+      #     docker rm -f $CONTAINER_NAME || true
+
+      #     docker run -d \
+      #       --name $CONTAINER_NAME \
+      #       --restart unless-stopped \
+      #       -p $APP_PORT:$APP_PORT \
+      #       $ECR_REGISTRY/$IMAGE_NAME:latest
+
+      #     EOF
+      - name: deploy use ssh
+        run: |
+              ssh -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker --version && aws --version"
+              ssh -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin ${{env.ECR_REGISTRY}}""
+              ssh -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker pull ${env.ECR_REGISTRY}/${{ env.IMAGE_NAME }}:latest"
+              ssh -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker rm -f MY-CONTAINER || true"
+              ssh -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker run -d --name MY-CONTAINER -p $APP_PORT:$APP_PORT ${env.ECR_REGISTRY}/${{ env.IMAGE_NAME }}:latest"
+
+
+
+      # - name: Validate deployed app from GitHub Actions
+      #   run: |
+      #     # TODO:
+      #     # Step 8:
+      #     # validate /health, /version, and /status from the runner
+      #     # using http://${{ secrets.DEPLOY_HOST }}:${APP_PORT}
+      #     exit 1
+
+      - name: print health respone body
+        run: |
+          ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST \
+          curl http://${{ secrets.DEPLOY_HOST }}:${APP_PORT}/health
