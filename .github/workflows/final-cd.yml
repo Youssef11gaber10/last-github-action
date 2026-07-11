@@ -129,7 +129,11 @@ jobs:
 
       - name: Configure SSH on runner machine 
         run: |
-          mkdir -p ~/.ssh
+          ls -la
+          pwd 
+          whoami
+          set -x
+
 
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/ec2-private-key
 
