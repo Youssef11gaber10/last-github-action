@@ -35,6 +35,7 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
         run: |
           for secret in \
             REGISTRY_USERNAME \
@@ -94,9 +95,37 @@ jobs:
         DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
         DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
         ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+
     runs-on: ubuntu-latest
 
     steps:
+      - name: Check required GitHub secrets
+        env: # you make env from your secrets
+          REGISTRY_USERNAME: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          REGISTRY_PASSWORD: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          ECR_REGISTRY: ${{ secrets.ECR_REGISTRY }}
+        run: |
+          for secret in \
+            REGISTRY_USERNAME \
+            REGISTRY_PASSWORD \
+            DEPLOY_HOST \
+            DEPLOY_USER \
+            DEPLOY_SSH_KEY \
+            ECR_REGISTRY 
+          do
+            if [ -z "${!secret}" ]; then
+              echo "::error::Missing required secret: $secret"
+              exit 1
+            fi
+          done
+
+          echo "All required secrets are present."
+
+          
+
 
       - name: Configure SSH on runner machine 
         run: |
@@ -111,10 +140,10 @@ jobs:
       - name: deploy use ssh
         run: |
               ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker --version && aws --version"
-              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin $env.ECR_REGISTRY"
-              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker pull $env.ECR_REGISTRY/$env.IMAGE_NAME:latest"
+              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "aws ecr get-login-password --region eu-north-1 | docker login --username AWS --password-stdin $ECR_REGISTRY"
+              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker pull $ECR_REGISTRY/$IMAGE_NAME:latest"
               ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker rm -f MY-CONTAINER || true"
-              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker run -d --name MY-CONTAINER -p $APP_PORT:$APP_PORT $env.ECR_REGISTRY/$env.IMAGE_NAME:latest"
+              ssh -i ~/.ssh/ec2-private-key -o StrictHostKeyChecking=accept-new $DEPLOY_USER@$DEPLOY_HOST "docker run -d --name MY-CONTAINER -p $APP_PORT:$APP_PORT $ECR_REGISTRY/$IMAGE_NAME:latest"
 
 
 
