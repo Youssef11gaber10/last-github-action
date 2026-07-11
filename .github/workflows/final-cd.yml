@@ -34,9 +34,9 @@ env:
 
 jobs:
 
-  build-and-push:
+  build-and-push-and-deploy:
     # if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    if: ${{ github.pull_request.merged == true }}
+    if: ${{ github.event.pull_request.merged == true }}
     name: Build and push release image
     runs-on: ubuntu-latest
     #
