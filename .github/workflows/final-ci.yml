@@ -76,14 +76,14 @@ jobs:
           # exit 1
 
 
-      - name: Run Ruff linting
-        uses: "REPLACE_WITH_RUFF_ACTION done above"
-        # TODO:
-        # Step 4:
-        # choose the Ruff action already used in the course.
+      # - name: Run Ruff linting
+      #   uses: "REPLACE_WITH_RUFF_ACTION done above"
+      #   # TODO:
+      #   # Step 4:
+      #   # choose the Ruff action already used in the course.
 
-      - name: Run Trivy filesystem scan
-        uses: "REPLACE_WITH_TRIVY_ACTION"
+      # - name: Run Trivy filesystem scan
+      #   uses: "REPLACE_WITH_TRIVY_ACTION"
         # TODO:
         # Step 5:
         # Add the Trivy inputs so this step scans the repository filesystem.
@@ -102,15 +102,15 @@ jobs:
           trivy config Dockerfile
 
 
-      - name: Run Trivy Dockerfile and config scan
-        uses: "REPLACE_WITH_TRIVY_ACTION done above"
+      # - name: Run Trivy Dockerfile and config scan
+      #   uses: "REPLACE_WITH_TRIVY_ACTION done above"
         # TODO:
         # Step 6:
         # Add the Trivy inputs so this step scans Dockerfile and config risk.
         # This should stay a config-style scan, not an image scan.
 
-      - name: Set up Docker Buildx
-        uses: "REPLACE_WITH_SETUP_BUILDX_ACTION"
+      # - name: Set up Docker Buildx
+      #   uses: "REPLACE_WITH_SETUP_BUILDX_ACTION"
         # TODO:
         # Step 7 prep:
         # add the Buildx setup action used earlier in the course.
