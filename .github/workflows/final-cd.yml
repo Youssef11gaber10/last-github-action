@@ -132,14 +132,11 @@ jobs:
           ls -la
           pwd 
           whoami
-          set -x
 
-
+          mkdir -p ~/.ssh
           echo "${{ secrets.DEPLOY_SSH_KEY }}" > ~/.ssh/ec2-private-key
-
           chmod 600 ~/.ssh/ec2-private-key
-
-          ssh-keyscan -H ${{ secrets.DEPLOY_HOST }} >> ~/.ssh/known_hosts
+          ssh-keyscan -H $DEPLOY_HOST >> ~/.ssh/known_hosts
 
       - name: deploy use ssh
         run: |
